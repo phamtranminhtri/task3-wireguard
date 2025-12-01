@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # WireGuard VPN Server
+  wireguard-server:
+    image: linuxserver/wireguard:latest
+    container_name: wireguard-server
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+    volumes:
+      - ./wireguard:/config
+      - /lib/modules:/lib/modules
+    ports:
+      - "51820:51820/udp"
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv4.ip_forward=1
+    networks:
+      app_network:
+        ipv4_address: 172.20.0.5
+    restart: unless-stopped
+
+  # Backend API Application
+  backend-api:
+    build: ./app
+    container_name: backend-api
+    environment:
+      - PORT=5000
+      - MACHINE_NAME=Machine1
+    ports:
+      - "5000:5000"
+    networks:
+      app_network:
+        ipv4_address: 172.20.0.10
+    depends_on:
+      - wireguard-server
+    restart: unless-stopped
+
+  # Monitoring Container (optional)
+  monitoring:
+    image: nicolaka/netshoot
+    container_name: monitoring-m1
+    command: sleep infinity
+    networks:
+      app_network:
+        ipv4_address: 172.20.0.20
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+networks:
+  app_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
